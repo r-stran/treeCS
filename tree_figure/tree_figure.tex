@@ -1,0 +1,67 @@
+\documentclass[tikz,border=3pt]{standalone}
+
+\usepackage{amsmath,amssymb,mathrsfs}
+\usepackage{tikz}
+
+\begin{document}
+
+\begin{tikzpicture}[
+    nodebox/.style={
+        draw,
+        rounded corners=7pt,
+        minimum width=0.85cm,
+        minimum height=0.65cm,
+        align=center,
+        line width=0.45pt,
+        fill=white
+    },
+    smallbox/.style={
+        draw,
+        rounded corners=2pt,
+        inner xsep=4pt,
+        inner ysep=1pt,
+        fill=white,
+        line width=0.45pt
+    },
+    edge/.style={
+        line width=0.45pt
+    }
+]
+
+% Main nodes
+\node[nodebox] (root) at (0,0) {0};
+
+\node[nodebox] (one)  at (-2.25,-1.75) {1};
+\node[nodebox] (two) at (3.15,-1.75) {2};
+
+\node[nodebox] (three) at (-4.05,-3.65) {3};
+\node[nodebox] (four) at (-0.35,-3.65) {4};
+
+% First split
+\draw[edge] (-2.2,-0.70) -- (2.8,-0.70);
+
+\node[fill=white, inner sep=1pt] (splitone) at (0,-0.70)
+    {$x^{k^\star_1} < c^\star_1$};
+
+\node[smallbox, anchor=east] at ([xshift=-4pt]splitone.west) {yes};
+\node[smallbox, anchor=west] at ([xshift=4pt]splitone.east) {no};
+
+% Branch to left node
+\draw[edge] (-2.2,-0.70) -- (-2.25,-0.70) -- (one.north);
+
+% Branch to right node
+\draw[edge] (2.8,-0.70) -- (3.15,-0.70) -- (two.north);
+
+% Second split
+\draw[edge] (-4.05,-2.45) -- (-0.35,-2.45);
+
+\node[fill=white, inner sep=1pt] (splittwo) at (-2.25,-2.45)
+    {$x^{k^\star_2} < c^\star_2$};
+
+% Branches to terminal regions
+% Branches to terminal regions
+\draw[edge] (-4.05,-2.45) -- (three.north);
+\draw[edge] (-0.35,-2.45) -- (four.north);
+\end{tikzpicture}
+
+\end{document}
