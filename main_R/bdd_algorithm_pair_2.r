@@ -1,7 +1,7 @@
 # ============================================================
 # ALGORITHM FOR ONE PAIR
 # ============================================================
-# NEEDS CHANGES 
+# REVISE INTERSECTION PART  
 
 logsumexp <- function(x) {
   m <- max(x)

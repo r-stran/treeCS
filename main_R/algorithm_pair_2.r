@@ -2,15 +2,10 @@
 # ALGORITHM 2: TWO-REFERENCE IMPORTANCE-WEIGHTED BOUNDARY SEARCH
 # ============================================================
 
-logsumexp <- function(x) {
-    m <- max(x)
-    m + log(sum(exp(x - m)))
-}
-
+logsumexp <- function(x) {m <- max(x); m + log(sum(exp(x - m)))}
 # ============================================================
 # Weighted tail probability
 # ============================================================
-
 weighted_p <- function(R, e) {
     if (length(e) == 0) return(NA_real_)
     if (!any(R == 1)) return(0)
@@ -21,7 +16,6 @@ weighted_p <- function(R, e) {
 # ============================================================
 # ALGORITHM FOR ONE PAIR
 # ============================================================
-
 algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
                              primary_row, competitor_row, sigma,
                              B = 10000,
@@ -83,7 +77,6 @@ algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
     # ----------------------------------------------------------
     # 5. Project U_obs onto BOTH null boundary lines
     # ----------------------------------------------------------
-
     # Projection coefficients
     t0_plus <- sum(U_obs * v_plus)
     t0_minus <- sum(U_obs * v_minus)
@@ -148,9 +141,7 @@ algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
     # 8. Helper: importance-weighted adaptive search
     # ----------------------------------------------------------
     search_boundary <- function(v, eta0, t0, U_keep, R, direction) {
-
         n_surv <- nrow(U_keep)
-        # No admissible search if reference ESS is too small
         if (n_surv < ESS_min) {
             return(data.frame(
                 direction = direction,
@@ -165,7 +156,7 @@ algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
                 admissible = FALSE
             ))
         }
-
+        
         # -----------------------------------------------
         # Helper: evaluate one null parameter
         # -----------------------------------------------
@@ -206,7 +197,6 @@ algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
         # -----------------------------------------------
         # Helper: search one direction
         # -----------------------------------------------
-
         search_ray <- function(sign_t) {
             results <- vector("list", max_steps)
             n_eval <- 0L
@@ -250,7 +240,6 @@ algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
     # ----------------------------------------------------------
     # 9. Search both null boundary lines
     # ----------------------------------------------------------
-
     # Plus boundary
     # Reference: eta0_plus
     plus_results <- search_boundary(
@@ -281,6 +270,7 @@ algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
         minus_results
     )
     rownames(search_results) <- NULL
+    
     # ----------------------------------------------------------
     # 11. Least favorable null
     # ----------------------------------------------------------
@@ -336,12 +326,9 @@ algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
     }
 
     i_max <- which.max(valid_results$p_value)
-    LF <- valid_results[i_max, ]
+    LF <- valid_results[i_max,]
     p_value <- LF$p_value
-    eta_LF <- c(
-        LF$eta_1,
-        LF$eta_2
-    )
+    eta_LF <- c(LF$eta_1,LF$eta_2)
     t_LF <- LF$t
     direction <- LF$direction
     ESS <- LF$ESS
@@ -365,25 +352,15 @@ algorithm_pair_2 <- function(y, df, node_df, csplit, splits, target_node,
     }
 
     # Importance weights at least favorable null
-    e_LF <- as.vector(
-        U_keep %*% (eta_LF - eta0)
-    ) / sigma2
+    e_LF <- as.vector(U_keep %*% (eta_LF - eta0)) / sigma2
     w_LF <- exp(e_LF - max(e_LF))
     w_LF <- w_LF / sum(w_LF)
 
     # ----------------------------------------------------------
     # 13. Separate boundary results
     # ----------------------------------------------------------
-    plus_results <- plus_results[
-        order(plus_results$t),
-        ,
-        drop = FALSE
-    ]
-    minus_results <- minus_results[
-        order(minus_results$t),
-        ,
-        drop = FALSE
-    ]
+    plus_results <- plus_results[order(plus_results$t),,drop = FALSE]
+    minus_results <- minus_results[order(minus_results$t),,drop = FALSE]
 
     # ----------------------------------------------------------
     # 14. Return
