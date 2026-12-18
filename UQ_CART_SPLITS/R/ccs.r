@@ -1,25 +1,16 @@
 ccs <- function(df, response, tree_fit, sigma,
-                        alpha = 0.05,
-                        B = 10000,
-                        d = 1,
-                        ESS_min = 2000,
-                        max_steps = 10000,
-                        n_cutpoint = 6,
-                        tol = 0.05,
-                        target_node = NULL,
-                        seed = 123,
-                        predictors = NULL) {
+                alpha = 0.05, B = 10000, d = 1,
+                tau = 0.2, epsilon = 0.01, max_steps = 10000,
+                n_cutpoint = 6, target_node = NULL,
+                seed = 123, predictors = NULL) {
 
     # --------------------------------------------------
     # 1. Prepare data
     # --------------------------------------------------
     base_d <- as.data.frame(df)
     if (!("id" %in% names(base_d))) base_d$id <- seq_len(nrow(base_d))
-
     y <- base_d[[response]]
-
     if (is.null(predictors)) predictors <- setdiff(names(base_d), c(response, "id"))
-    
 
     # --------------------------------------------------
     # 2. Extract CART split information
@@ -30,20 +21,12 @@ ccs <- function(df, response, tree_fit, sigma,
     minbucket <- tree_fit$control$minbucket
 
     # Restrict inference to specified nodes
-    if (!is.null(target_node)) {
-        prim_row <- prim_row[
-            prim_row$node %in% target_node, , drop = FALSE
-        ]
-    }
-
-    # Number of neighboring cutpoints on each side
-    m_side <- floor(n_cutpoint / 2)
+    if (!is.null(target_node)) prim_row <- prim_row[prim_row$node %in% target_node, , drop = FALSE]
 
     # --------------------------------------------------
     # 3. Iterate over internal nodes
     # --------------------------------------------------
     out <- lapply(seq_len(nrow(prim_row)), function(i) {
-
         primary <- prim_row[i, , drop = FALSE]
         node <- as.numeric(primary$node[1])
         prim_var <- as.character(primary$var[1])
@@ -51,8 +34,6 @@ ccs <- function(df, response, tree_fit, sigma,
 
         # Only continuous splitting variables
         if (!(primary$ncat[1] %in% c(-1, 1))) return(NULL)
-
-        # Data at current node
         node_df <- get_node_data(node, base_d, splits, csplit)
 
         # --------------------------------------------------
@@ -68,12 +49,7 @@ ccs <- function(df, response, tree_fit, sigma,
         cutpoints <- (head(x_unique, -1L) + tail(x_unique, -1L)) / 2
 
         # Enforce CART minimum child-node size
-        n_left <- vapply(
-            cutpoints,
-            function(c) sum(x < c),
-            integer(1)
-        )
-
+        n_left <- vapply(cutpoints, function(c) sum(x < c), integer(1))
         n_right <- length(x) - n_left
 
         valid <- n_left >= minbucket & n_right >= minbucket
@@ -85,113 +61,60 @@ ccs <- function(df, response, tree_fit, sigma,
         cutpoints <- cutpoints[n_left != n_left_primary]
 
         # --------------------------------------------------
-        # 5. Construct L_j and U_j
+        # 5. Construct quantile cutpoints Q_j
         # --------------------------------------------------
+        L_j <- sort(cutpoints[cutpoints < prim_split])
+        U_j <- sort(cutpoints[cutpoints > prim_split])
 
-        # Order candidates outward from the observed cutpoint
-        lower_candidates <- sort(
-            cutpoints[cutpoints < prim_split],
-            decreasing = TRUE
-        )
-
-        upper_candidates <- sort(
-            cutpoints[cutpoints > prim_split]
-        )
-
-        # Select cutpoints satisfying the data difference criterion
-        select_cutpoints <- function(candidates) {
-
-            selected <- numeric(0)
-            current_split <- prim_split
-
-            for (candidate in candidates) {
-
-                if (length(selected) >= m_side) break
-
-                if (data_diff(
-                    node_df,
-                    prim_var,
-                    current_split,
-                    candidate,
-                    tol = tol
-                )) {
-
-                    selected <- c(selected, candidate)
-                    current_split <- candidate
-                }
-            }
-
-            return(sort(selected))
+        get_quantiles <- function(x) {
+            if (length(x) == 0L) return(numeric(0))
+            unique(as.numeric(quantile(x, probs = c(0.25, 0.50, 0.75),type = 1)))
         }
 
-        # Select up to m_side cutpoints on each side
-        L_j <- select_cutpoints(lower_candidates)
-        U_j <- select_cutpoints(upper_candidates)
-
-        candidates <- sort(unique(c(L_j, U_j)))
-
-        # Actual number of pairwise comparisons
+        Q_lower <- get_quantiles(L_j)
+        Q_upper <- get_quantiles(U_j)
+        candidates <- sort(unique(c(Q_lower, Q_upper)))
         m_j <- length(candidates)
-
-        # Bonferroni-adjusted significance level
-        alpha_adj <- if (m_j > 0L) {
-            alpha / m_j
-        } else {
-            NA_real_
-        }
+        alpha_adj <- alpha / 6
 
         # --------------------------------------------------
         # 6. Pairwise selective test
         # --------------------------------------------------
         test_split <- function(new_split, test_seed) {
-
-            # Construct competing split on the same covariate
             competitor <- primary
             competitor$split <- new_split
             competitor$type <- "competitor"
-
             fit_pair <- algorithm_pair_2(
-                y = y,
-                df = base_d,
-                node_df = node_df,
-                csplit = csplit,
-                splits = splits,
-                target_node = node,
-                primary_row = primary,
-                competitor_row = competitor,
-                sigma = sigma,
-                B = B,
-                d = d,
-                ESS_min = ESS_min,
-                max_steps = max_steps,
-                predictors = predictors,
+                y = y, df = base_d, node_df = node_df,
+                csplit = csplit, splits = splits, target_node = node,
+                primary_row = primary, competitor_row = competitor,
+                sigma = sigma, B = B, d = d,
+                tau = tau, epsilon = epsilon,
+                max_steps = max_steps, predictors = predictors,
                 seed = test_seed
             )
-
             return(fit_pair$p_value)
         }
 
         # --------------------------------------------------
-        # 7. Test every neighboring cutpoint
+        # 7. Test
         # --------------------------------------------------
         p_values <- vapply(
             seq_along(candidates),
             function(k) {
-                test_split(
-                    new_split = candidates[k],
-                    test_seed = seed + i * 10000 + k
-                )
+                test_split(new_split = candidates[k],
+                           test_seed = seed + i * 10000 + k)
             },
             numeric(1)
         )
 
         # --------------------------------------------------
-        # 8. Construct CCS_j(m')
+        # 8. Construct CCS_j
         # --------------------------------------------------
         keep <- !is.na(p_values) & p_values >= alpha_adj
         ccs <- candidates[keep]
 
-        # Include the observed cutpoint
+        # Include the selected cutpoint
         ccs_full <- sort(unique(c(prim_split, ccs)))
 
         # Unresolved comparisons
@@ -202,18 +125,10 @@ ccs <- function(df, response, tree_fit, sigma,
         # --------------------------------------------------
         tests <- data.frame(
             cutpoint = candidates,
-            side = ifelse(
-                candidates < prim_split,
-                "lower",
-                "upper"
-            ),
+            side = ifelse(candidates < prim_split, "lower", "upper"),
             p_value = p_values,
-            p_adjusted = pmin(m_j * p_values, 1),
-            in_CCS = ifelse(
-                is.na(p_values),
-                NA,
-                p_values >= alpha_adj
-            )
+            p_adjusted = pmin(6 * p_values, 1),
+            in_CCS = ifelse(is.na(p_values), NA, p_values >= alpha_adj)
         )
 
         # --------------------------------------------------
@@ -226,12 +141,11 @@ ccs <- function(df, response, tree_fit, sigma,
 
             alpha = alpha,
             alpha_adj = alpha_adj,
-            tol = tol,
 
             n_cutpoint = n_cutpoint,
             n_tests = m_j,
-            n_tests_lower = length(L_j),
-            n_tests_upper = length(U_j),
+            n_tests_lower = length(Q_lower),
+            n_tests_upper = length(Q_upper),
 
             n_CCS = length(ccs),
             n_unresolved = length(unresolved),
@@ -249,6 +163,7 @@ ccs <- function(df, response, tree_fit, sigma,
 
             L_j = I(list(L_j)),
             U_j = I(list(U_j)),
+            Q_j = I(list(candidates)),
             CCS = I(list(ccs)),
             CCS_full = I(list(ccs_full)),
             unresolved = I(list(unresolved)),
