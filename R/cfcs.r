@@ -1,13 +1,8 @@
 cfcs <- function(df, response, tree_fit, sigma,
-                    alpha = 0.05,
-                    B = 10000,
-                    d = 1,
-                    ESS_min = 2000,
-                    max_steps = 10000,
-                    n_compete = 5,
-                    seed = 123,
-                    target_node = NULL,
-                    predictors = NULL) {
+                 alpha = 0.05, B = 10000, d = 1,
+                 tau = 0.2, epsilon = 0.01, max_steps = 10000,
+                 n_compete = 5, seed = 123,
+                 target_node = NULL, predictors = NULL) {
 
     # --------------------------------------------------
     # 1. Prepare data
@@ -62,25 +57,17 @@ cfcs <- function(df, response, tree_fit, sigma,
         # --------------------------------------------------
         for (j in seq_len(nrow(competitors))) {
             competitor <- competitors[j, , drop = FALSE]
-            fit_pair <- algorithm_pair_2(y = y,
-                                         df = base_d,
-                                         node_df = node_df,
-                                         csplit = csplit,
-                                         splits = splits,
-                                         target_node = node,
-                                         primary_row = primary,
-                                         competitor_row = competitor,
-                                         sigma = sigma,
-                                         B = B,
-                                         d = d,
-                                         ESS_min = ESS_min,
-                                         max_steps = max_steps,
-                                         predictors = predictors,
+            fit_pair <- algorithm_pair_2(y = y, df = base_d, node_df = node_df,
+                                         csplit = csplit, splits = splits, target_node = node,
+                                         primary_row = primary, competitor_row = competitor,
+                                         sigma = sigma, B = B, d = d,
+                                         tau = tau, epsilon = epsilon,
+                                         max_steps = max_steps, predictors = predictors,
                                          seed = seed + i * 100 + j
-                                        )
+                                    )
 
             p_val <- fit_pair$p_value
-            included <- if (!is.na(p_val)) p_val >= alpha / nrow(competitors) else NA
+            included <- if (!is.na(p_val)) p_val >= alpha / n_compete else NA
             node_results[[j + 1]] <- data.frame(node = node,
                                                 split_type = "competitor",
                                                 var = as.character(competitor$var[1]),
