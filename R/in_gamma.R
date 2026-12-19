@@ -1,41 +1,27 @@
-# ============================================================
-# EVALUATE GAMMA
-#
-# Returns TRUE iff every quadratic constraint is satisfied.
-# ============================================================
-
+# ======== EVALUATE THE SELECTION REGION ======== #
+# Returns TRUE for each point satisfying all quadratic constraints.
 
 in_gamma <- function(U, gamma, tol = 1e-10) {
+    U <- as.matrix(U)
+    keep <- rep(TRUE, nrow(U))
 
-  U <- as.matrix(U)
+    if (length(gamma$constraints) == 0L) return(keep)
 
-  keep <- rep(TRUE, nrow(U))
+    u1 <- U[, 1]
+    u2 <- U[, 2]
 
-  if (length(gamma$constraints) == 0L) {
-    return(keep)
-  }
+    for (con in gamma$constraints) {
+        H <- con$H
+        b <- con$b
+        c0 <- con$c
 
-  u1 <- U[, 1]
-  u2 <- U[, 2]
+        # Evaluate U' H U + b' U + c
+        value <- H[1, 1] * u1^2 + (H[1, 2] + H[2, 1]) * u1 * u2 +
+                 H[2, 2] * u2^2 + b[1] * u1 + b[2] * u2 + c0
 
-  for (con in gamma$constraints) {
+        keep <- keep & (value <= tol)
+        if (!any(keep)) break
+    }
 
-    H <- con$H
-    b <- con$b
-    c0 <- con$c
-
-    value <-
-      H[1, 1] * u1^2 +
-      (H[1, 2] + H[2, 1]) * u1 * u2 +
-      H[2, 2] * u2^2 +
-      b[1] * u1 +
-      b[2] * u2 +
-      c0
-
-    keep <- keep & (value <= tol)
-
-    if (!any(keep)) break
-  }
-
-  keep
+    keep
 }
