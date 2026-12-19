@@ -1,6 +1,7 @@
 # treeCS
 
-R implementation of the methods proposed in **Hierarchical Representation of Uncertainty in Regression Tree Structures**.
+R implementation of the methods proposed in 
+**Hierarchical Representation of Uncertainty in Regression Tree Structures**.
 
 ## Overview
 
@@ -33,4 +34,8 @@ The notebooks load the supporting functions from the `R/` directory. Precomputed
 
 ## Software Requirements
 
-The implementation is written in R, with simulation studies and the data application provided as Jupyter notebooks. Run each notebook from its corresponding directory to ensure that relative file paths are resolved correctly. The simulation studies use parallel processing and may require substantial computational time.
+The implementation is written in R, with simulation studies and the data application provided as Jupyter notebooks. 
+
+Run each notebook from its corresponding directory to ensure that relative file paths are resolved correctly. 
+
+The simulation studies use parallel processing and may require substantial computational time.
